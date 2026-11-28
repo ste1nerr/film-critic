@@ -117,6 +117,19 @@ function TitleLink({ id, className, children }: { id: string; className?: string
   );
 }
 
+/**
+ * Releasing a drag fires a click on whatever card sits under the pointer, which would open its title page.
+ * Eat that one click; the timeout drops the guard when the browser sends no click (touch, keyboard).
+ */
+function swallowNextClick() {
+  const block = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener("click", block, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", block, { capture: true }), 100);
+}
+
 /** Set inside the drag-to-reorder list, so the card shows its handle. */
 const DragHandleProps = createContext<Handle | null>(null);
 
@@ -193,6 +206,7 @@ export function Library({ shared }: { shared?: Title[] }) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    swallowNextClick();
     if (!over) return;
     const watchlist = sortTitles(titles.filter(onWatchlist), "mine");
     for (const r of reorder(watchlist, String(active.id), String(over.id))) {
@@ -313,7 +327,7 @@ export function Library({ shared }: { shared?: Title[] }) {
               : "Nothing matches these filters."}
         </p>
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} onDragCancel={swallowNextClick}>
           <SortableContext items={dragging ? visible.map((t) => t.id) : []} strategy={view === "grid" ? rectSortingStrategy : verticalListSortingStrategy}>
             {view === "grid" ? (
               <div className={`grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 ${dragging ? "" : "rise-in"}`}>
