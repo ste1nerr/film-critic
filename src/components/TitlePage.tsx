@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { deleteWithUndo } from "@/lib/deleteWithUndo";
 import { fetchDetails, metaOf } from "@/lib/api";
 import { overallOf, tmdbImage } from "@/lib/score";
 import { useStore } from "@/lib/store";
@@ -38,7 +39,7 @@ export function TitlePage({ id }: { id: string }) {
 }
 
 function TitleView({ title: t }: { title: Title }) {
-  const { updateTitle, removeTitle, setSeasonsOverall } = useStore();
+  const { updateTitle, removeTitle, hideTitle, setSeasonsOverall } = useStore();
   const router = useRouter();
   const [details, setDetails] = useState<TitleDetails | null>(null);
   const [detailsError, setDetailsError] = useState<string | null>(null);
@@ -112,14 +113,19 @@ function TitleView({ title: t }: { title: Title }) {
     }
   }
 
-  async function remove() {
-    if (!confirm(`Delete “${t.name}” from your library?`)) return;
-    try {
-      await removeTitle(t.id);
-      router.push("/");
-    } catch (e) {
-      fail(e);
-    }
+  function remove() {
+    // Gone at once; the real delete waits a few seconds so Undo can bring it back.
+    const restore = hideTitle(t.id);
+    router.push("/");
+    deleteWithUndo({
+      message: `Deleted “${t.name}”`,
+      undoLabel: "Undo",
+      restore: () => {
+        restore();
+        router.push(`/title/${t.id}`);
+      },
+      commit: () => removeTitle(t.id),
+    });
   }
 
   const anime = t.media_type === "anime";

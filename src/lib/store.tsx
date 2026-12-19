@@ -18,6 +18,8 @@ interface Store {
   addTitle(input: TitleInput): Promise<Title>;
   updateTitle(id: string, patch: Partial<TitleInput>): Promise<void>;
   removeTitle(id: string): Promise<void>;
+  /** Drops a title from the local list only; the returned function puts it back. */
+  hideTitle(id: string): () => void;
   /** Mirrors locally what the title_seasons trigger wrote to titles.seasons_overall. */
   setSeasonsOverall(id: string, value: number | null): void;
   /** Bulk import: rows with `id` update that title, the rest are inserted. */
@@ -169,6 +171,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [reload],
   );
 
+  const hideTitle = useCallback(
+    (id: string) => {
+      const hidden = titles.find((t) => t.id === id);
+      setTitles((list) => list.filter((t) => t.id !== id));
+      return () => {
+        if (hidden) setTitles((list) => upsertLocal(list, hidden));
+      };
+    },
+    [titles],
+  );
+
   const importTitles = useCallback(
     async (rows: (TitleInput & { id?: string })[]) => {
       const inserts = rows.filter((r) => !r.id);
@@ -205,10 +218,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addTitle,
       updateTitle,
       removeTitle,
+      hideTitle,
       importTitles,
       setSeasonsOverall,
     }),
-    [user, authReady, titles, loading, error, signIn, signUp, signOut, addTitle, updateTitle, removeTitle, importTitles, setSeasonsOverall],
+    [user, authReady, titles, loading, error, signIn, signUp, signOut, addTitle, updateTitle, removeTitle, hideTitle, importTitles, setSeasonsOverall],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

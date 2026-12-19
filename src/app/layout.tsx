@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Geist, Geist_Mono } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { Delight } from "@/components/Delight";
+import { ToastHost } from "@/components/ToastHost";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <StoreProvider>
           <AppShell>{children}</AppShell>
           <Delight />
+          <ToastHost />
         </StoreProvider>
       </body>
     </html>
